@@ -1,0 +1,572 @@
+// Admin agency backend, backed by the project's local Postgres (see
+// .env.local — DATABASE_URL points at localhost:5432).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---- Tenant -----------------------------------------------------------
+// Agency IS the tenant. Every other model below carries tenantId = Agency.id
+// and must be read/written only through getScopedPrismaClient() (see
+// src/lib/tenant-db.ts), which injects `where: { tenantId }` centrally.
+
+enum Role {
+  owner
+  agent
+  comptable
+}
+
+enum PropertyType {
+  appartement
+  maison
+  terrain
+  bureau
+}
+
+enum TransactionType {
+  location
+  vente
+}
+
+enum PropertyStatus {
+  actif
+  inactif
+  loue
+}
+
+enum LeaseStatus {
+  actif
+  termine
+}
+
+enum DocumentType {
+  bail
+  piece_identite
+  autre
+}
+
+enum PaymentStatus {
+  attendu
+  paye
+  retard
+}
+
+enum ReminderChannel {
+  email
+  sms
+  whatsapp
+}
+
+enum ReminderStatus {
+  envoye
+  echec
+}
+
+enum TicketCategory {
+  plomberie
+  electricite
+  autre
+}
+
+enum TicketStatus {
+  nouveau
+  en_cours
+  resolu
+}
+
+enum TicketPriority {
+  basse
+  moyenne
+  haute
+}
+
+enum ConversationKind {
+  locataire
+  visiteur
+}
+
+enum SenderType {
+  agent
+  contact
+}
+
+enum MobileMoneyProvider {
+  orange_money
+  mtn_momo
+  moov_money
+  wave
+}
+
+enum AiMessageRole {
+  user
+  assistant
+}
+
+enum ScheduledMessageStatus {
+  en_attente
+  envoye
+  echec
+  annule
+}
+
+enum ScheduledRecipientStatus {
+  en_attente
+  envoye
+  echec
+}
+
+// ---- Super admin / facturation plateforme --------------------------------
+
+enum SubscriptionStatus {
+  essai
+  actif
+  impaye
+  suspendu
+}
+
+enum BillingInterval {
+  mensuel
+  annuel
+}
+
+enum PlatformPaymentStatus {
+  recu
+  echoue
+}
+
+model Agency {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logoUrl   String?
+  phone     String?
+  city      String?
+  address   String?
+  lat       Float?
+  lng       Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users          User[]
+  properties     Property[]
+  locataires     Locataire[]
+  leases         Lease[]
+  payments       Payment[]
+  reminders      Reminder[]
+  documents      Document[]
+  tickets        Ticket[]
+  conversations  Conversation[]
+  messages       Message[]
+  paymentMethods AgencyPaymentMethod[]
+
+  aiConversations             AiConversation[]
+  aiMessages                  AiMessage[]
+  scheduledWhatsappMessages   ScheduledWhatsappMessage[]
+  scheduledWhatsappRecipients ScheduledWhatsappRecipient[]
+
+  subscription     AgencySubscription?
+  platformPayments PlatformPayment[]
+}
+
+// ---- Team / RBAC --------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  agency       Agency   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId])
+}
+
+// ---- Biens ----------------------------------------------------------------
+
+model Property {
+  id              String           @id @default(cuid())
+  tenantId        String
+  agency          Agency           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title           String
+  type            PropertyType
+  transactionType TransactionType
+  city            String
+  neighborhood    String
+  address         String
+  price           Int
+  rooms           Int
+  bedrooms        Int
+  bathrooms       Int
+  surface         Int
+  furnished       Boolean          @default(false)
+  description     String
+  amenities       String[]
+  status          PropertyStatus   @default(actif)
+  lat             Float?
+  lng             Float?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  photos  PropertyPhoto[]
+  leases  Lease[]
+  tickets Ticket[]
+
+  @@index([tenantId])
+}
+
+model PropertyPhoto {
+  id         String   @id @default(cuid())
+  tenantId   String
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  url        String
+  position   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([propertyId])
+}
+
+// ---- Locataires -------------------------------------------------------
+
+model Locataire {
+  id        String   @id @default(cuid())
+  tenantId  String
+  agency    Agency   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  email     String?
+  createdAt DateTime @default(now())
+
+  leases    Lease[]
+  documents Document[]
+  tickets   Ticket[]
+  scheduledWhatsappRecipients ScheduledWhatsappRecipient[]
+
+  @@index([tenantId])
+}
+
+model Lease {
+  id          String      @id @default(cuid())
+  tenantId    String
+  agency      Agency      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  locataireId String
+  locataire   Locataire   @relation(fields: [locataireId], references: [id], onDelete: Cascade)
+  propertyId  String
+  property    Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  rentAmount  Int
+  dueDay      Int         @default(5)
+  startDate   DateTime
+  endDate     DateTime?
+  status      LeaseStatus @default(actif)
+  createdAt   DateTime    @default(now())
+
+  payments Payment[]
+
+  @@index([tenantId])
+}
+
+model Document {
+  id          String       @id @default(cuid())
+  tenantId    String
+  agency      Agency       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  locataireId String
+  locataire   Locataire    @relation(fields: [locataireId], references: [id], onDelete: Cascade)
+  name        String
+  url         String
+  type        DocumentType
+  createdAt   DateTime     @default(now())
+
+  @@index([tenantId])
+}
+
+// ---- Paiements --------------------------------------------------------
+
+model Payment {
+  id        String        @id @default(cuid())
+  tenantId  String
+  agency    Agency        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  leaseId   String
+  lease     Lease         @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  amount    Int
+  dueDate   DateTime
+  paidDate  DateTime?
+  status    PaymentStatus @default(attendu)
+  method    String?
+  createdAt DateTime      @default(now())
+
+  reminders Reminder[]
+
+  @@index([tenantId])
+}
+
+model Reminder {
+  id        String          @id @default(cuid())
+  tenantId  String
+  agency    Agency          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  paymentId String
+  payment   Payment         @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  channel   ReminderChannel
+  status    ReminderStatus
+  message   String
+  sentAt    DateTime        @default(now())
+
+  @@index([tenantId])
+}
+
+// ---- Tickets ------------------------------------------------------------
+
+model Ticket {
+  id                  String         @id @default(cuid())
+  tenantId            String
+  agency              Agency         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  propertyId          String
+  property            Property       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  locataireId         String?
+  locataire           Locataire?     @relation(fields: [locataireId], references: [id])
+  category            TicketCategory
+  title               String
+  description         String
+  status              TicketStatus   @default(nouveau)
+  priority            TicketPriority
+  aiSuggestedPriority TicketPriority?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([tenantId])
+}
+
+// ---- Messagerie ---------------------------------------------------------
+
+model Conversation {
+  id                 String           @id @default(cuid())
+  tenantId           String
+  agency             Agency           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  participantName    String
+  participantContact String?
+  kind               ConversationKind
+  lastMessageAt      DateTime         @default(now())
+  createdAt          DateTime         @default(now())
+
+  messages Message[]
+
+  @@index([tenantId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  tenantId       String
+  agency         Agency       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderType     SenderType
+  senderUserId   String?
+  body           String
+  createdAt      DateTime     @default(now())
+
+  @@index([tenantId])
+  @@index([conversationId])
+}
+
+// ---- Paramètres ---------------------------------------------------------
+
+model AgencyPaymentMethod {
+  id        String               @id @default(cuid())
+  tenantId  String
+  agency    Agency               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider  MobileMoneyProvider
+  label     String
+  number    String
+  active    Boolean              @default(true)
+  createdAt DateTime             @default(now())
+
+  @@index([tenantId])
+}
+
+// ---- Agent IA — conseils ------------------------------------------------
+
+model AiConversation {
+  id        String   @id @default(cuid())
+  tenantId  String
+  agency    Agency   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages AiMessage[]
+
+  @@index([tenantId])
+  @@index([tenantId, userId])
+}
+
+model AiMessage {
+  id             String         @id @default(cuid())
+  tenantId       String
+  agency         Agency         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           AiMessageRole
+  body           String
+  createdAt      DateTime       @default(now())
+
+  @@index([tenantId])
+  @@index([conversationId])
+}
+
+// ---- Agent IA — WhatsApp programmé --------------------------------------
+
+model ScheduledWhatsappMessage {
+  id              String                 @id @default(cuid())
+  tenantId        String
+  agency          Agency                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdByUserId String
+  message         String
+  scheduledFor    DateTime
+  status          ScheduledMessageStatus @default(en_attente)
+  createdAt       DateTime               @default(now())
+
+  recipients ScheduledWhatsappRecipient[]
+
+  @@index([tenantId])
+  @@index([tenantId, status, scheduledFor])
+}
+
+model ScheduledWhatsappRecipient {
+  id                 String                   @id @default(cuid())
+  tenantId           String
+  agency             Agency                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  scheduledMessageId String
+  scheduledMessage   ScheduledWhatsappMessage @relation(fields: [scheduledMessageId], references: [id], onDelete: Cascade)
+  locataireId        String?
+  locataire          Locataire?               @relation(fields: [locataireId], references: [id])
+  name               String
+  phone              String
+  status             ScheduledRecipientStatus @default(en_attente)
+  sentAt             DateTime?
+  error              String?
+
+  @@index([tenantId])
+  @@index([scheduledMessageId])
+}
+
+// ---- Super admin ----------------------------------------------------------
+// Separate identity plane from `User`: not tenant-scoped, never routed
+// through getScopedPrismaClient. Own NextAuth provider (see src/auth.ts).
+
+model SuperAdminUser {
+  id              String    @id @default(cuid())
+  name            String
+  email           String    @unique
+  passwordHash    String
+  totpSecret      String?
+  totpEnabled     Boolean   @default(false)
+  backupCodesHash String[]  @default([])
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  lastLoginAt     DateTime?
+
+  auditLogs SuperAdminAuditLog[]
+}
+
+model SubscriptionPlan {
+  id              String          @id @default(cuid())
+  name            String
+  priceFcfa       Int
+  billingInterval BillingInterval
+  active          Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+
+  subscriptions AgencySubscription[]
+}
+
+// ---- Abonnement SaaS d'une agence à Nestoria (facturation plateforme) ----
+// Distinct de AgencyPaymentMethod, qui sert à l'agence pour encaisser SES
+// propres loyers auprès de ses locataires.
+
+model AgencySubscription {
+  id       String @id @default(cuid())
+  tenantId String @unique
+  agency   Agency @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  planId String?
+  plan   SubscriptionPlan? @relation(fields: [planId], references: [id])
+
+  status           SubscriptionStatus @default(essai)
+  trialEndsAt      DateTime?
+  currentPeriodEnd DateTime?
+  lastPaymentAt    DateTime?
+  graceEndsAt      DateTime?
+
+  manualOverrideBy     String?
+  manualOverrideAt     DateTime?
+  manualOverrideReason String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  payments  PlatformPayment[]
+  reminders PlatformPaymentReminder[]
+
+  @@index([status])
+}
+
+model PlatformPayment {
+  id       String @id @default(cuid())
+  tenantId String
+  agency   Agency @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  agencySubscriptionId String
+  agencySubscription   AgencySubscription @relation(fields: [agencySubscriptionId], references: [id], onDelete: Cascade)
+
+  amount            Int
+  status            PlatformPaymentStatus
+  provider          String?
+  externalReference String                @unique
+  rawPayload        Json?
+  periodStart       DateTime?
+  periodEnd         DateTime?
+  paidAt            DateTime?
+  createdAt         DateTime              @default(now())
+
+  @@index([tenantId])
+  @@index([agencySubscriptionId])
+}
+
+model PlatformPaymentReminder {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  agencySubscriptionId  String
+  agencySubscription    AgencySubscription @relation(fields: [agencySubscriptionId], references: [id], onDelete: Cascade)
+  channel               String
+  status                String
+  message               String
+  sentAt                DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([agencySubscriptionId])
+}
+
+model SuperAdminAuditLog {
+  id               String   @id @default(cuid())
+  superAdminUserId String
+  superAdminUser   SuperAdminUser @relation(fields: [superAdminUserId], references: [id], onDelete: Cascade)
+  superAdminEmail  String
+  action           String
+  tenantId         String?
+  targetType       String?
+  targetId         String?
+  reason           String?
+  createdAt        DateTime @default(now())
+
+  @@index([superAdminUserId])
+  @@index([tenantId])
+}

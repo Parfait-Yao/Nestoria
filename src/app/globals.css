@@ -2,22 +2,163 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+  Nestoria — design tokens.
+  Two selectable primary variants ("indigo" | "terracotta") toggled via
+  [data-palette] on <html>, combined with the standard .dark class for mode.
+  Values are raw HSL triples so Tailwind can apply opacity modifiers:
+  hsl(var(--token) / <alpha-value>).
+*/
 
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+    /* Neutral scale (warm-tinted gray, shared by both palette variants) */
+    --background: 36.7 7.1% 97%;
+    --foreground: 36.7 7.1% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 36.7 7.1% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 36.7 7.1% 16%;
+    --muted: 36.7 7.1% 94%;
+    --muted-foreground: 36.7 7.1% 50.6%;
+    --accent: 36.7 7.1% 94%;
+    --accent-foreground: 36.7 7.1% 26%;
+    --border: 36.7 7.1% 86%;
+    --input: 36.7 7.1% 86%;
+    --radius: 1rem;
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+    /* Status semantics — stable across both palette variants */
+    --destructive: 7.4 69.2% 47%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 155 58% 33%;
+    --success-foreground: 0 0% 100%;
+    --warning: 36.1 87.6% 39%;
+    --warning-foreground: 24 20% 8%;
+    --info: 206 58% 44%;
+    --info-foreground: 0 0% 100%;
+
+    /* Avatar palette — 8 fixed, WCAG-AA-safe colors, independent of mode/palette */
+    --avatar-1: 16 58% 47%;   /* terracotta */
+    --avatar-2: 40 58% 36%;   /* amber      */
+    --avatar-3: 155 58% 33%;  /* emerald    */
+    --avatar-4: 186 58% 34%;  /* teal       */
+    --avatar-5: 206 58% 44%;  /* azure      */
+    --avatar-6: 246 58% 52%;  /* indigo     */
+    --avatar-7: 280 58% 52%;  /* orchid     */
+    --avatar-8: 336 58% 52%;  /* rose       */
+
+    /* Charts / dashboards */
+    /* --chart-1/2 track --primary/--secondary — redeclared inside each
+       [data-palette] block below, since custom-property inheritance passes
+       the already-resolved value, not a live var() reference: declaring
+       them only here would freeze them to whichever palette is active on
+       :root, ignoring a palette override scoped to a descendant. */
+    --chart-3: 155 58% 33%;
+    --chart-4: 36.1 87.6% 39%;
+    --chart-5: 206 58% 44%;
+
+    /* Sidebar (agency / super-admin consoles) */
+    --sidebar: 36.7 7.1% 94%;
+    --sidebar-foreground: 36.7 7.1% 16%;
+    --sidebar-accent: 36.7 7.1% 86%;
+    --sidebar-accent-foreground: 36.7 7.1% 16%;
+    --sidebar-border: 36.7 7.1% 86%;
+  }
+
+  .dark {
+    --background: 36.7 8% 9%;
+    --foreground: 36.7 10% 96%;
+    --card: 36.7 7.1% 14%;
+    --card-foreground: 36.7 10% 96%;
+    --popover: 36.7 7.1% 14%;
+    --popover-foreground: 36.7 10% 96%;
+    --muted: 36.7 7.1% 20%;
+    --muted-foreground: 36.7 7% 65%;
+    --accent: 36.7 7.1% 22%;
+    --accent-foreground: 36.7 10% 96%;
+    --border: 36.7 7.1% 26%;
+    --input: 36.7 7.1% 26%;
+
+    --destructive: 7.4 69.2% 51.6%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 155 55% 48%;
+    --success-foreground: 24 20% 8%;
+    --warning: 36.1 87.6% 65%;
+    --warning-foreground: 24 20% 8%;
+    --info: 206 58% 62%;
+    --info-foreground: 24 20% 8%;
+
+    --sidebar: 36.7 7.1% 12%;
+    --sidebar-foreground: 36.7 10% 96%;
+    --sidebar-accent: 36.7 7.1% 20%;
+    --sidebar-accent-foreground: 36.7 10% 96%;
+    --sidebar-border: 36.7 7.1% 22%;
+  }
+
+  /* ---------- Palette A: Indigo Profond ---------- */
+  [data-palette="indigo"] {
+    --primary: 245.4 85.5% 59.4%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 36.1 87.6% 59%;
+    --secondary-foreground: 24 20% 8%;
+    --ring: 245.4 85.5% 59.4%;
+    --chart-1: var(--primary);
+    --chart-2: var(--secondary);
+    --sidebar-primary: 245.4 85.5% 59.4%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-ring: 245.4 85.5% 59.4%;
+
+    --gradient-1: 245.4 61.6% 86%;
+    --gradient-2: 245.4 85.5% 65%;
+    --gradient-3: 36.1 87.6% 76%;
+  }
+  .dark[data-palette="indigo"] {
+    --primary: 245.4 85.5% 65%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 36.1 87.6% 65%;
+    --secondary-foreground: 24 20% 8%;
+    --ring: 245.4 85.5% 65%;
+
+    --gradient-1: 245.4 60% 22%;
+    --gradient-2: 245.4 70% 30%;
+    --gradient-3: 36.1 70% 24%;
+  }
+
+  /* ---------- Palette B: Terracotta Sable ---------- */
+  [data-palette="terracotta"] {
+    --primary: 14.7 61.5% 46.9%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 172.8 73.5% 39%;
+    --secondary-foreground: 24 20% 8%;
+    --ring: 14.7 61.5% 46.9%;
+    --chart-1: var(--primary);
+    --chart-2: var(--secondary);
+    --sidebar-primary: 14.7 61.5% 46.9%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-ring: 14.7 61.5% 46.9%;
+
+    --gradient-1: 14.7 44.3% 86%;
+    --gradient-2: 14.7 61.5% 55%;
+    --gradient-3: 33 58.9% 76%;
+  }
+  .dark[data-palette="terracotta"] {
+    --primary: 14.7 61.5% 65%;
+    --primary-foreground: 24 20% 8%;
+    --secondary: 172.8 73.5% 55%;
+    --secondary-foreground: 24 20% 8%;
+    --ring: 14.7 61.5% 65%;
+
+    --gradient-1: 14.7 45% 22%;
+    --gradient-2: 14.7 55% 30%;
+    --gradient-3: 33 45% 22%;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }
 
 @layer utilities {
