@@ -4,11 +4,12 @@ import { SuperAdminLoginForm } from "@/components/super-admin/login-form";
 
 export const metadata: Metadata = { title: "Connexion super admin — Nestoria" };
 
-export default function SuperAdminConnexionPage({
-  searchParams,
-}: {
-  searchParams: { from?: string };
-}) {
+export default async function SuperAdminConnexionPage(
+  props: {
+    searchParams: Promise<{ from?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const redirectTo =
     searchParams.from && searchParams.from.startsWith("/super-admin") ? searchParams.from : "/super-admin/agences";
 

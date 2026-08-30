@@ -16,7 +16,8 @@ const STATUS_VARIANT = { actif: "success", inactif: "secondary", loue: "info" } 
 
 export const metadata: Metadata = { title: "Modifier le bien — Admin Nestoria" };
 
-export default async function BienDetailPage({ params }: { params: { id: string } }) {
+export default async function BienDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { session, db } = await scopedDb("biens:read");
   const property = await db.property.findUnique({
     where: { id: params.id },

@@ -4,11 +4,12 @@ import { AdminLoginForm } from "@/components/admin/admin-login-form";
 
 export const metadata: Metadata = { title: "Connexion agence — Nestoria" };
 
-export default function AdminConnexionPage({
-  searchParams,
-}: {
-  searchParams: { from?: string };
-}) {
+export default async function AdminConnexionPage(
+  props: {
+    searchParams: Promise<{ from?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const redirectTo = searchParams.from && searchParams.from.startsWith("/admin") ? searchParams.from : "/admin/dashboard";
 
   return (

@@ -13,7 +13,8 @@ import { AiOutreachDialog } from "@/components/admin/ai-outreach-dialog";
 
 export const metadata: Metadata = { title: "Messagerie — Admin Nestoria" };
 
-export default async function MessageriePage({ searchParams }: { searchParams: { c?: string } }) {
+export default async function MessageriePage(props: { searchParams: Promise<{ c?: string }> }) {
+  const searchParams = await props.searchParams;
   const { session, db } = await scopedDb("messagerie:read");
   const canWrite = can(session.user.role, "messagerie:write");
 

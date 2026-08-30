@@ -19,7 +19,8 @@ const STATUS_LABEL = { essai: "Essai", actif: "Actif", impaye: "Impayé", suspen
 const STATUS_VARIANT = { essai: "info", actif: "success", impaye: "warning", suspendu: "destructive" } as const;
 const PAYMENT_STATUS_VARIANT = { recu: "success", echoue: "destructive" } as const;
 
-export default async function SuperAdminAgencyDetailPage({ params }: { params: { id: string } }) {
+export default async function SuperAdminAgencyDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await requireSuperAdminSession();
 
   const agency = await prisma.agency.findUnique({

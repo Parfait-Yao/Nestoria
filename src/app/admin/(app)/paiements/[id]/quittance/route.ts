@@ -6,7 +6,8 @@ import { generateReceiptPdf } from "@/lib/admin/receipt-pdf";
 
 export const runtime = "nodejs";
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { session, db } = await scopedDb("paiements:read");
 
   const payment = await db.payment.findUnique({

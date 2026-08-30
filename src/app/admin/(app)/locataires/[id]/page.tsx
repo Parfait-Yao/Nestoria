@@ -26,7 +26,8 @@ export const metadata: Metadata = { title: "Fiche locataire — Admin Nestoria" 
 
 const PAYMENT_STATUS_VARIANT = { attendu: "secondary", paye: "success", retard: "destructive" } as const;
 
-export default async function LocataireDetailPage({ params }: { params: { id: string } }) {
+export default async function LocataireDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { session, db } = await scopedDb("locataires:read");
   const locataire = await db.locataire.findUnique({
     where: { id: params.id },
